@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="16" fill="#15803D"/>
+  <rect x="25" y="55" width="150" height="90" rx="6" fill="#166534"/>
+  <rect x="40" y="65" width="120" height="70" rx="4" fill="#0284C7"/>
+  <text x="100" y="105" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#FFFFFF">16x2 I2C</text>
+</svg>

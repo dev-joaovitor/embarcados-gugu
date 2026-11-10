@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="16" fill="#0F172A"/>
+  <rect x="50" y="30" width="100" height="140" rx="8" fill="#1E293B" stroke="#38BDF8" stroke-width="3"/>
+  <rect x="65" y="45" width="70" height="60" rx="4" fill="#94A3B8"/>
+  <text x="100" y="80" text-anchor="middle" font-family="monospace" font-size="12" font-weight="bold" fill="#0F172A">ESP-WROOM-32</text>
+  <circle cx="100" cy="140" r="10" fill="#EF4444"/>
+  <rect x="42" y="50" width="6" height="8" fill="#F59E0B"/>
+  <rect x="42" y="70" width="6" height="8" fill="#F59E0B"/>
+  <rect x="42" y="90" width="6" height="8" fill="#F59E0B"/>
+  <rect x="42" y="110" width="6" height="8" fill="#F59E0B"/>
+  <rect x="42" y="130" width="6" height="8" fill="#F59E0B"/>
+  <rect x="152" y="50" width="6" height="8" fill="#F59E0B"/>
+  <rect x="152" y="70" width="6" height="8" fill="#F59E0B"/>
+  <rect x="152" y="90" width="6" height="8" fill="#F59E0B"/>
+  <rect x="152" y="110" width="6" height="8" fill="#F59E0B"/>
+  <rect x="152" y="130" width="6" height="8" fill="#F59E0B"/>
+</svg>

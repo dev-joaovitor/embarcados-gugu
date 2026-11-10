@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="16" fill="#00878F"/>
+  <rect x="25" y="35" width="150" height="130" rx="10" fill="#005B64"/>
+  <rect x="35" y="45" width="45" height="35" rx="3" fill="#94A3B8"/>
+  <circle cx="150" cy="55" r="8" fill="#EF4444"/>
+  <rect x="50" y="110" width="85" height="40" rx="4" fill="#1E293B"/>
+  <text x="92" y="135" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#F8FAFC">ATmega328P</text>
+  <circle cx="160" cy="150" r="5" fill="#E2E8F0"/>
+  <circle cx="160" cy="130" r="5" fill="#E2E8F0"/>
+</svg>

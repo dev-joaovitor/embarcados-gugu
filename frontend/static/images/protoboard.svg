@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <rect width="200" height="200" rx="16" fill="#F8FAFC"/>
+  <rect x="20" y="50" width="160" height="100" rx="4" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2"/>
+  <line x1="25" y1="60" x2="175" y2="60" stroke="#EF4444" stroke-width="2"/>
+  <line x1="25" y1="140" x2="175" y2="140" stroke="#0284C7" stroke-width="2"/>
+  <circle cx="50" cy="80" r="2" fill="#94A3B8"/><circle cx="70" cy="80" r="2" fill="#94A3B8"/><circle cx="90" cy="80" r="2" fill="#94A3B8"/><circle cx="110" cy="80" r="2" fill="#94A3B8"/><circle cx="130" cy="80" r="2" fill="#94A3B8"/><circle cx="150" cy="80" r="2" fill="#94A3B8"/>
+  <circle cx="50" cy="95" r="2" fill="#94A3B8"/><circle cx="70" cy="95" r="2" fill="#94A3B8"/><circle cx="90" cy="95" r="2" fill="#94A3B8"/><circle cx="110" cy="95" r="2" fill="#94A3B8"/><circle cx="130" cy="95" r="2" fill="#94A3B8"/><circle cx="150" cy="95" r="2" fill="#94A3B8"/>
+  <circle cx="50" cy="110" r="2" fill="#94A3B8"/><circle cx="70" cy="110" r="2" fill="#94A3B8"/><circle cx="90" cy="110" r="2" fill="#94A3B8"/><circle cx="110" cy="110" r="2" fill="#94A3B8"/><circle cx="130" cy="110" r="2" fill="#94A3B8"/><circle cx="150" cy="110" r="2" fill="#94A3B8"/>
+  <circle cx="50" cy="125" r="2" fill="#94A3B8"/><circle cx="70" cy="125" r="2" fill="#94A3B8"/><circle cx="90" cy="125" r="2" fill="#94A3B8"/><circle cx="110" cy="125" r="2" fill="#94A3B8"/><circle cx="130" cy="125" r="2" fill="#94A3B8"/><circle cx="150" cy="125" r="2" fill="#94A3B8"/>
+</svg>
