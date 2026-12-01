@@ -5,15 +5,33 @@ import { UserStatus } from "@prisma/client";
 
 export const authRouter = Router();
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmail(email: unknown): string {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
+}
+
 authRouter.post("/register", async (req: Request, res: Response): Promise<void> => {
   const { name, email, password, phone } = req.body;
+  const trimmedName = typeof name === "string" ? name.trim() : "";
+  const normalizedEmail = normalizeEmail(email);
 
-  if (!name || !email || !password) {
+  if (!trimmedName || !normalizedEmail || typeof password !== "string" || !password) {
     res.status(400).json({ error: "Nome, e-mail e senha são obrigatórios." });
     return;
   }
 
-  const existing = await prisma.user.findUnique({ where: { email } });
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    res.status(400).json({ error: "Formato de e-mail inválido." });
+    return;
+  }
+
+  if (password.length < 6) {
+    res.status(400).json({ error: "A senha deve ter pelo menos 6 caracteres." });
+    return;
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existing) {
     res.status(409).json({ error: "E-mail já cadastrado na plataforma." });
     return;
@@ -23,9 +41,9 @@ authRouter.post("/register", async (req: Request, res: Response): Promise<void> 
 
   await prisma.user.create({
     data: {
-      name,
-      email,
-      phone,
+      name: trimmedName,
+      email: normalizedEmail,
+      phone: typeof phone === "string" ? phone.trim() || null : null,
       passwordHash,
       status: UserStatus.PENDING,
     },
@@ -38,13 +56,14 @@ authRouter.post("/register", async (req: Request, res: Response): Promise<void> 
 
 authRouter.post("/login", async (req: Request, res: Response): Promise<void> => {
   const { email, password } = req.body;
+  const normalizedEmail = normalizeEmail(email);
 
-  if (!email || !password) {
+  if (!normalizedEmail || typeof password !== "string" || !password) {
     res.status(400).json({ error: "E-mail e senha são obrigatórios." });
     return;
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (!user) {
     res.status(401).json({ error: "Credenciais inválidas." });
     return;
