@@ -1,11 +1,28 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { apiFetch } from "$lib/api";
   import { userStore } from "$lib/stores/cart";
   import Icons from "$lib/components/Icons.svelte";
 
-  onMount(() => {
+  interface AdminStats {
+    pendingUsers: number;
+    pendingOrders: number;
+    lowStockProducts: number;
+    totalProducts: number;
+    totalOrders: number;
+  }
+
+  let stats: AdminStats | null = null;
+
+  onMount(async () => {
     if ($userStore && $userStore.role !== "ADMIN") {
       window.location.href = "/";
+      return;
+    }
+    try {
+      stats = await apiFetch<AdminStats>("/api/admin/stats");
+    } catch {
+      // Silently ignore if not authenticated yet
     }
   });
 </script>
@@ -30,7 +47,12 @@
           <Icons name="user" size={32} />
         </div>
         <div class="card-body">
-          <h3>Aprovação de Usuários</h3>
+          <h3>
+            Aprovação de Usuários
+            {#if stats && stats.pendingUsers > 0}
+              <span class="stat-pill stat-warn">{stats.pendingUsers} pendente(s)</span>
+            {/if}
+          </h3>
           <p>Analise novas solicitações de cadastro. Clientes pendentes só compram após aprovação.</p>
           <span class="card-action">Gerenciar Usuários &rarr;</span>
         </div>
@@ -41,7 +63,12 @@
           <Icons name="box" size={32} />
         </div>
         <div class="card-body">
-          <h3>Gestão de Pedidos</h3>
+          <h3>
+            Gestão de Pedidos
+            {#if stats && stats.pendingOrders > 0}
+              <span class="stat-pill stat-warn">{stats.pendingOrders} pendente(s)</span>
+            {/if}
+          </h3>
           <p>Aceite ou recuse pedidos pendentes. Recusas exigem motivo e liberam o estoque retido.</p>
           <span class="card-action">Gerenciar Pedidos &rarr;</span>
         </div>
@@ -52,7 +79,12 @@
           <Icons name="cpu" size={32} />
         </div>
         <div class="card-body">
-          <h3>Estoque & Produtos</h3>
+          <h3>
+            Estoque & Produtos
+            {#if stats && stats.lowStockProducts > 0}
+              <span class="stat-pill stat-alert">{stats.lowStockProducts} estoque baixo</span>
+            {/if}
+          </h3>
           <p>Cadastre novos componentes, altere preços e mantenha o Elasticsearch atualizado.</p>
           <span class="card-action">Gerenciar Estoque &rarr;</span>
         </div>
@@ -144,5 +176,22 @@
     font-weight: 700;
     color: #0284c7;
     font-size: 0.9rem;
+  }
+  .stat-pill {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    margin-left: 0.4rem;
+    vertical-align: middle;
+  }
+  .stat-warn {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .stat-alert {
+    background: #fee2e2;
+    color: #991b1b;
   }
 </style>

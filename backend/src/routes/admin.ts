@@ -8,6 +8,39 @@ export const adminRouter = Router();
 
 adminRouter.use(requireAdmin);
 
+const LOW_STOCK_THRESHOLD = 5;
+
+function validateProductNumbers(priceCents: unknown, stock: unknown): string | null {
+  const parsedPrice = Number(priceCents);
+  const parsedStock = Number(stock);
+
+  if (!Number.isInteger(parsedPrice) || parsedPrice <= 0) {
+    return "O preço (em centavos) deve ser um número inteiro maior que zero.";
+  }
+  if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+    return "O estoque deve ser um número inteiro maior ou igual a zero.";
+  }
+  return null;
+}
+
+adminRouter.get("/stats", async (_req: Request, res: Response): Promise<void> => {
+  const [pendingUsers, pendingOrders, lowStockProducts, totalProducts, totalOrders] = await Promise.all([
+    prisma.user.count({ where: { status: UserStatus.PENDING } }),
+    prisma.order.count({ where: { status: OrderStatus.PENDING } }),
+    prisma.product.count({ where: { stock: { lte: LOW_STOCK_THRESHOLD } } }),
+    prisma.product.count(),
+    prisma.order.count(),
+  ]);
+
+  res.json({
+    pendingUsers,
+    pendingOrders,
+    lowStockProducts,
+    totalProducts,
+    totalOrders,
+  });
+});
+
 adminRouter.get("/users", async (_req: Request, res: Response): Promise<void> => {
   const users = await prisma.user.findMany({
     orderBy: { createdAt: "desc" },
@@ -34,19 +67,27 @@ adminRouter.patch("/users/:id/status", async (req: Request, res: Response): Prom
     return;
   }
 
-  const user = await prisma.user.update({
-    where: { id },
-    data: { status },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      status: true,
-    },
-  });
+  try {
+    const user = await prisma.user.update({
+      where: { id },
+      data: { status },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+      },
+    });
 
-  res.json(user);
+    res.json(user);
+  } catch (error: any) {
+    if (error?.code === "P2025") {
+      res.status(404).json({ error: "Usuário não encontrado." });
+      return;
+    }
+    throw error;
+  }
 });
 
 adminRouter.get("/orders", async (_req: Request, res: Response): Promise<void> => {
@@ -141,6 +182,12 @@ adminRouter.post("/products", async (req: Request, res: Response): Promise<void>
     return;
   }
 
+  const numberError = validateProductNumbers(priceCents, stock);
+  if (numberError) {
+    res.status(400).json({ error: numberError });
+    return;
+  }
+
   const product = await prisma.product.create({
     data: {
       name,
@@ -178,44 +225,70 @@ adminRouter.put("/products/:id", async (req: Request, res: Response): Promise<vo
   const { id } = req.params;
   const { name, slug, description, priceCents, stock, imageUrl, categoryId } = req.body;
 
-  const product = await prisma.product.update({
-    where: { id },
-    data: {
-      name,
-      slug,
-      description,
-      priceCents: Number(priceCents),
-      stock: Number(stock),
-      imageUrl,
-      categoryId,
-    },
-    include: { category: true },
-  });
-
-  try {
-    await indexProduct({
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      description: product.description,
-      priceCents: product.priceCents,
-      stock: product.stock,
-      imageUrl: product.imageUrl,
-      categoryId: product.categoryId,
-      categoryName: product.category.name,
-      categorySlug: product.category.slug,
-    });
-  } catch (error) {
-    console.error("Elasticsearch sync failed on update", error);
+  const numberError = validateProductNumbers(priceCents, stock);
+  if (numberError) {
+    res.status(400).json({ error: numberError });
+    return;
   }
 
-  res.json(product);
+  try {
+    const product = await prisma.product.update({
+      where: { id },
+      data: {
+        name,
+        slug,
+        description,
+        priceCents: Number(priceCents),
+        stock: Number(stock),
+        imageUrl,
+        categoryId,
+      },
+      include: { category: true },
+    });
+
+    try {
+      await indexProduct({
+        id: product.id,
+        name: product.name,
+        slug: product.slug,
+        description: product.description,
+        priceCents: product.priceCents,
+        stock: product.stock,
+        imageUrl: product.imageUrl,
+        categoryId: product.categoryId,
+        categoryName: product.category.name,
+        categorySlug: product.category.slug,
+      });
+    } catch (error) {
+      console.error("Elasticsearch sync failed on update", error);
+    }
+
+    res.json(product);
+  } catch (error: any) {
+    if (error?.code === "P2025") {
+      res.status(404).json({ error: "Produto não encontrado." });
+      return;
+    }
+    throw error;
+  }
 });
 
 adminRouter.delete("/products/:id", async (req: Request, res: Response): Promise<void> => {
   const { id } = req.params;
 
-  await prisma.product.delete({ where: { id } });
+  try {
+    await prisma.product.delete({ where: { id } });
+  } catch (error: any) {
+    if (error?.code === "P2025") {
+      res.status(404).json({ error: "Produto não encontrado." });
+      return;
+    }
+    if (error?.code === "P2003") {
+      res.status(409).json({ error: "Não é possível remover um produto vinculado a pedidos existentes." });
+      return;
+    }
+    throw error;
+  }
 
   try {
     await deleteProductFromIndex(id);
