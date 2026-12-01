@@ -101,7 +101,22 @@ export async function deleteProductFromIndex(id: string): Promise<void> {
   });
 }
 
-const PAGE_SIZE = 100;
+export const PAGE_SIZE = 100;
+
+export type ProductSort = "relevance" | "price_asc" | "price_desc" | "name_asc";
+
+function buildElasticSort(sort: ProductSort): any[] {
+  switch (sort) {
+    case "price_asc":
+      return [{ priceCents: { order: "asc" as const } }, { "name.keyword": { order: "asc" as const } }];
+    case "price_desc":
+      return [{ priceCents: { order: "desc" as const } }, { "name.keyword": { order: "asc" as const } }];
+    case "name_asc":
+      return [{ "name.keyword": { order: "asc" as const } }];
+    default:
+      return [{ _score: { order: "desc" as const } }, { priceCents: { order: "asc" as const } }];
+  }
+}
 
 export async function searchProducts(
   query?: string,
@@ -109,6 +124,7 @@ export async function searchProducts(
   minPrice?: number,
   maxPrice?: number,
   page: number = 1,
+  sort: ProductSort = "relevance",
 ): Promise<{ hits: (IndexedProduct | undefined)[]; total: number; page: number; pageSize: number; totalPages: number }> {
   const must: any[] = [];
   const filter: any[] = [];
@@ -147,7 +163,7 @@ export async function searchProducts(
           filter,
         },
       },
-      sort: [{ _score: { order: "desc" } }, { priceCents: { order: "asc" } }],
+      sort: buildElasticSort(sort),
       from,
       size: PAGE_SIZE,
     },

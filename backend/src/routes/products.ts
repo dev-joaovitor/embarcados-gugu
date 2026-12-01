@@ -1,23 +1,50 @@
 import { Router, Request, Response } from "express";
 import { prisma } from "../config/db.js";
-import { searchProducts } from "../services/search.js";
+import { PAGE_SIZE, ProductSort, searchProducts } from "../services/search.js";
 
 export const productsRouter = Router();
 
+function parseOptionalNonNegInt(value: unknown): number | undefined {
+  if (typeof value !== "string" || value.trim() === "") return undefined;
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) return undefined;
+  return parsed;
+}
+
+function parseSort(value: unknown): ProductSort {
+  if (value === "price_asc" || value === "price_desc" || value === "name_asc") {
+    return value;
+  }
+  return "relevance";
+}
+
+function buildPrismaOrderBy(sort: ProductSort) {
+  switch (sort) {
+    case "price_asc":
+      return { priceCents: "asc" as const };
+    case "price_desc":
+      return { priceCents: "desc" as const };
+    default:
+      return { name: "asc" as const };
+  }
+}
+
 productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
-  const { q, category, minPrice, maxPrice, page } = req.query;
+  const { q, category, minPrice, maxPrice, page, sort } = req.query;
+  const minPriceNum = parseOptionalNonNegInt(minPrice);
+  const maxPriceNum = parseOptionalNonNegInt(maxPrice);
+  const pageNum = parseOptionalNonNegInt(page) ?? 1;
+  const safePage = Math.max(1, pageNum);
+  const sortMode = parseSort(sort);
 
   try {
-    const minPriceNum = minPrice ? parseInt(minPrice as string, 10) : undefined;
-    const maxPriceNum = maxPrice ? parseInt(maxPrice as string, 10) : undefined;
-    const pageNum = page ? Math.max(1, parseInt(page as string, 10)) : 1;
-
     const result = await searchProducts(
-      q as string | undefined,
-      category as string | undefined,
+      typeof q === "string" ? q : undefined,
+      typeof category === "string" ? category : undefined,
       minPriceNum,
       maxPriceNum,
-      pageNum,
+      safePage,
+      sortMode,
     );
 
     res.json({
@@ -28,22 +55,20 @@ productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
       totalPages: result.totalPages,
     });
   } catch (error) {
-    const pageNum = page ? Math.max(1, parseInt(page as string, 10)) : 1;
-    const pageSize = 100;
     const where: any = {};
-    if (category) {
-      where.category = { slug: category as string };
+    if (typeof category === "string" && category.trim() !== "") {
+      where.category = { slug: category };
     }
-    if (q) {
+    if (typeof q === "string" && q.trim() !== "") {
       where.OR = [
-        { name: { contains: q as string, mode: "insensitive" } },
-        { description: { contains: q as string, mode: "insensitive" } },
+        { name: { contains: q.trim(), mode: "insensitive" } },
+        { description: { contains: q.trim(), mode: "insensitive" } },
       ];
     }
-    if (minPrice || maxPrice) {
+    if (minPriceNum !== undefined || maxPriceNum !== undefined) {
       where.priceCents = {};
-      if (minPrice) where.priceCents.gte = parseInt(minPrice as string, 10);
-      if (maxPrice) where.priceCents.lte = parseInt(maxPrice as string, 10);
+      if (minPriceNum !== undefined) where.priceCents.gte = minPriceNum;
+      if (maxPriceNum !== undefined) where.priceCents.lte = maxPriceNum;
     }
 
     const [total, fallbackProducts] = await Promise.all([
@@ -51,9 +76,9 @@ productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
       prisma.product.findMany({
         where,
         include: { category: true },
-        orderBy: { name: "asc" },
-        skip: (pageNum - 1) * pageSize,
-        take: pageSize,
+        orderBy: buildPrismaOrderBy(sortMode),
+        skip: (safePage - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
       }),
     ]);
 
@@ -71,9 +96,9 @@ productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
         categorySlug: p.category.slug,
       })),
       total,
-      page: pageNum,
-      pageSize,
-      totalPages: Math.ceil(total / pageSize),
+      page: safePage,
+      pageSize: PAGE_SIZE,
+      totalPages: Math.ceil(total / PAGE_SIZE),
     });
   }
 });
