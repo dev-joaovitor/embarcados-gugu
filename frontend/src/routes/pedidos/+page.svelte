@@ -6,6 +6,8 @@
   let orders: Order[] = [];
   let isLoading = true;
   let errorMessage = "";
+  let cancellingOrderId: string | null = null;
+  let actionError = "";
 
   const statusLabels: Record<string, { label: string; class: string }> = {
     PENDING: { label: "Pendente de Análise", class: "badge-pending" },
@@ -28,6 +30,22 @@
       isLoading = false;
     }
   });
+
+  async function cancelOrder(orderId: string) {
+    actionError = "";
+    cancellingOrderId = orderId;
+    try {
+      const updated = await apiFetch<Order>(`/api/orders/${orderId}/cancel`, {
+        method: "PATCH",
+        body: JSON.stringify({}),
+      });
+      orders = orders.map((o) => (o.id === orderId ? updated : o));
+    } catch (err: any) {
+      actionError = err.message || "Não foi possível cancelar o pedido.";
+    } finally {
+      cancellingOrderId = null;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -55,6 +73,11 @@
         <a href="/produtos" class="btn-shop">Ver Produtos</a>
       </div>
     {:else}
+      {#if actionError}
+        <div class="cancel-notice" style="margin-bottom: 1rem;">
+          {actionError}
+        </div>
+      {/if}
       <div class="orders-list">
         {#each orders as order}
           <div class="order-card">
@@ -96,9 +119,20 @@
               <div class="payment-method">
                 Forma de Pagamento: <strong>{paymentLabels[order.paymentMethod] || order.paymentMethod}</strong>
               </div>
-              <div class="total-box">
-                <span>Subtotal / Total:</span>
-                <strong class="total-amount">{formatPrice(order.totalCents)}</strong>
+              <div class="footer-right">
+                {#if order.status === "PENDING"}
+                  <button
+                    class="btn-cancel-order"
+                    disabled={cancellingOrderId === order.id}
+                    on:click={() => cancelOrder(order.id)}
+                  >
+                    {cancellingOrderId === order.id ? "Cancelando..." : "Cancelar Pedido"}
+                  </button>
+                {/if}
+                <div class="total-box">
+                  <span>Subtotal / Total:</span>
+                  <strong class="total-amount">{formatPrice(order.totalCents)}</strong>
+                </div>
               </div>
             </div>
           </div>
@@ -222,6 +256,30 @@
   .total-amount {
     font-size: 1.3rem;
     color: #0284c7;
+  }
+  .footer-right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .btn-cancel-order {
+    background: white;
+    color: #dc2626;
+    border: 1px solid #fca5a5;
+    padding: 0.45rem 0.9rem;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-cancel-order:hover:not(:disabled) {
+    background: #fef2f2;
+  }
+  .btn-cancel-order:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
   .not-logged-card, .empty-orders-card {
     text-align: center;

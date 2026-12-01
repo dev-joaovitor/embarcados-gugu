@@ -40,38 +40,51 @@ ordersRouter.post("/", async (req: Request, res: Response): Promise<void> => {
   }
 
   try {
+    const consolidatedItems = new Map<string, number>();
+    for (const item of items) {
+      if (
+        !item ||
+        typeof item.productId !== "string" ||
+        !item.productId.trim() ||
+        typeof item.quantity !== "number" ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0
+      ) {
+        res.status(400).json({ error: "Item com dados inválidos. A quantidade deve ser um inteiro positivo." });
+        return;
+      }
+      const prev = consolidatedItems.get(item.productId) ?? 0;
+      consolidatedItems.set(item.productId, prev + item.quantity);
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       let totalCents = 0;
       const orderItemsData: { productId: string; quantity: number; priceCents: number }[] = [];
 
-      for (const item of items) {
-        if (!item.productId || !item.quantity || item.quantity <= 0) {
-          throw new Error("Item com dados inválidos.");
-        }
-
+      for (const [productId, quantity] of consolidatedItems.entries()) {
         const product = await tx.product.findUnique({
-          where: { id: item.productId },
+          where: { id: productId },
         });
 
         if (!product) {
           throw new Error(`Produto não encontrado.`);
         }
 
-        if (product.stock < item.quantity) {
+        if (product.stock < quantity) {
           throw new Error(`Estoque insuficiente para o produto "${product.name}". Disponível: ${product.stock}.`);
         }
 
         await tx.product.update({
           where: { id: product.id },
-          data: { stock: { decrement: item.quantity } },
+          data: { stock: { decrement: quantity } },
         });
 
-        const itemTotal = product.priceCents * item.quantity;
+        const itemTotal = product.priceCents * quantity;
         totalCents += itemTotal;
 
         orderItemsData.push({
           productId: product.id,
-          quantity: item.quantity,
+          quantity,
           priceCents: product.priceCents,
         });
       }
@@ -99,5 +112,64 @@ ordersRouter.post("/", async (req: Request, res: Response): Promise<void> => {
     res.status(201).json(result);
   } catch (error: any) {
     res.status(400).json({ error: error.message || "Erro ao processar pedido." });
+  }
+});
+
+ordersRouter.patch("/:id/cancel", async (req: Request, res: Response): Promise<void> => {
+  const userId = req.user!.id;
+  const { id } = req.params;
+  const rawReason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  const cancellationReason = rawReason || "Cancelado pelo cliente.";
+
+  try {
+    const cancelledOrder = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id },
+        include: { items: true },
+      });
+
+      if (!order) {
+        const err: any = new Error("Pedido não encontrado.");
+        err.status = 404;
+        throw err;
+      }
+
+      if (order.userId !== userId) {
+        const err: any = new Error("Você não tem permissão para cancelar este pedido.");
+        err.status = 403;
+        throw err;
+      }
+
+      if (order.status !== OrderStatus.PENDING) {
+        const err: any = new Error("Apenas pedidos pendentes podem ser cancelados.");
+        err.status = 400;
+        throw err;
+      }
+
+      for (const item of order.items) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+
+      return tx.order.update({
+        where: { id },
+        data: {
+          status: OrderStatus.CANCELLED,
+          cancellationReason,
+        },
+        include: {
+          items: {
+            include: { product: true },
+          },
+        },
+      });
+    });
+
+    res.json(cancelledOrder);
+  } catch (error: any) {
+    const status = typeof error?.status === "number" ? error.status : 400;
+    res.status(status).json({ error: error.message || "Erro ao cancelar pedido." });
   }
 });
