@@ -104,3 +104,56 @@ describe("Auth Routes", () => {
     assert.equal(afterLogout.body.user, null);
   });
 });
+
+describe("Auth Routes - change password", () => {
+  let db: MockDb;
+  let server: Awaited<ReturnType<typeof startTestServer>>["server"];
+  let request: Awaited<ReturnType<typeof startTestServer>>["request"];
+
+  before(async () => {
+    const started = await startTestServer();
+    server = started.server;
+    request = started.request;
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  beforeEach(() => {
+    db = createMockDb();
+    installMocks(db);
+  });
+
+  it("requires authentication, the correct current password and a valid new one", async () => {
+    const anon = await request("/api/auth/change-password", { method: "POST", body: {} });
+    assert.equal(anon.status, 401);
+
+    const cookie = "sessionId=session-customer";
+    const wrong = await request("/api/auth/change-password", {
+      method: "POST", cookie, body: { currentPassword: "errada", newPassword: "novasenha1" },
+    });
+    assert.equal(wrong.status, 401);
+
+    const short = await request("/api/auth/change-password", {
+      method: "POST", cookie, body: { currentPassword: "secret123", newPassword: "123" },
+    });
+    assert.equal(short.status, 400);
+  });
+
+  it("changes the password and revokes the user's other sessions", async () => {
+    db.sessions.push({ id: "session-other", userId: "user-customer", expiresAt: new Date(Date.now() + 1e7), createdAt: new Date() });
+
+    const res = await request("/api/auth/change-password", {
+      method: "POST", cookie: "sessionId=session-customer",
+      body: { currentPassword: "secret123", newPassword: "novasenha1" },
+    });
+    assert.equal(res.status, 200);
+    assert.ok(db.sessions.some((s) => s.id === "session-customer"));
+    assert.ok(!db.sessions.some((s) => s.id === "session-other"));
+    assert.ok(db.sessions.some((s) => s.id === "session-admin"));
+
+    const login = await request("/api/auth/login", { method: "POST", body: { email: "cliente@gugu.dev", password: "novasenha1" } });
+    assert.equal(login.status, 200);
+  });
+});

@@ -1,9 +1,10 @@
-import { Router, Request, Response } from "express";
+import { Request, Response } from "express";
+import { asyncRouter } from "../utils/asyncRouter.js";
 import bcrypt from "bcrypt";
 import { prisma } from "../config/db.js";
 import { UserStatus } from "@prisma/client";
 
-export const authRouter = Router();
+export const authRouter = asyncRouter();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -123,6 +124,41 @@ authRouter.post("/logout", async (req: Request, res: Response): Promise<void> =>
   }
   res.clearCookie("sessionId");
   res.json({ message: "Desconectado com sucesso." });
+});
+
+authRouter.post("/change-password", async (req: Request, res: Response): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({ error: "Autenticação necessária" });
+    return;
+  }
+
+  const { currentPassword, newPassword } = req.body ?? {};
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string" || !currentPassword || !newPassword) {
+    res.status(400).json({ error: "Senha atual e nova senha são obrigatórias." });
+    return;
+  }
+  if (newPassword.length < 6) {
+    res.status(400).json({ error: "A nova senha deve ter pelo menos 6 caracteres." });
+    return;
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    res.status(401).json({ error: "Senha atual incorreta." });
+    return;
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await bcrypt.hash(newPassword, 10) },
+  });
+
+  // Revoke every other session of this user; keep the current one.
+  await prisma.session.deleteMany({
+    where: { userId: user.id, id: { not: req.sessionId } },
+  });
+
+  res.json({ message: "Senha alterada com sucesso." });
 });
 
 authRouter.get("/me", async (req: Request, res: Response): Promise<void> => {

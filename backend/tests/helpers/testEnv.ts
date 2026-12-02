@@ -260,7 +260,12 @@ export function installMocks(db: MockDb) {
         if (idx >= 0) db.sessions.splice(idx, 1);
       },
       deleteMany: async ({ where }: any) => {
-        db.sessions = db.sessions.filter((s) => s.id !== where.id);
+        db.sessions = db.sessions.filter((s) => {
+          if (where.userId && s.userId !== where.userId) return true;
+          if (typeof where.id === "string") return s.id !== where.id;
+          if (where.id?.not !== undefined) return s.id === where.id.not;
+          return false;
+        });
       },
     },
     category: {
