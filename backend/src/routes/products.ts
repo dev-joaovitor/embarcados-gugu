@@ -1,8 +1,9 @@
-import { Router, Request, Response } from "express";
+import { Request, Response } from "express";
+import { asyncRouter } from "../utils/asyncRouter.js";
 import { prisma } from "../config/db.js";
 import { PAGE_SIZE, ProductSort, searchProducts } from "../services/search.js";
 
-export const productsRouter = Router();
+export const productsRouter = asyncRouter();
 
 function parseOptionalNonNegInt(value: unknown): number | undefined {
   if (typeof value !== "string" || value.trim() === "") return undefined;

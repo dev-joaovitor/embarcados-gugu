@@ -17,11 +17,17 @@ declare global {
 }
 
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const sessionId = req.cookies?.sessionId;
-  if (!sessionId) {
+  try {
+    await resolveSession(req, res);
     next();
-    return;
+  } catch (error) {
+    next(error);
   }
+}
+
+async function resolveSession(req: Request, res: Response): Promise<void> {
+  const sessionId = req.cookies?.sessionId;
+  if (!sessionId) return;
 
   const session = await prisma.session.findUnique({
     where: { id: sessionId },
@@ -33,7 +39,6 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       await prisma.session.delete({ where: { id: sessionId } });
     }
     res.clearCookie("sessionId");
-    next();
     return;
   }
 
@@ -44,8 +49,6 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     name: session.user.name,
     role: session.user.role,
   };
-
-  next();
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {

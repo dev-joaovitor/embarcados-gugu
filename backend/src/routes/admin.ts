@@ -1,10 +1,11 @@
-import { Router, Request, Response } from "express";
+import { Request, Response } from "express";
+import { asyncRouter } from "../utils/asyncRouter.js";
 import { prisma } from "../config/db.js";
 import { requireAdmin } from "../middleware/auth.js";
 import { OrderStatus, UserStatus } from "@prisma/client";
 import { indexProduct, deleteProductFromIndex } from "../services/search.js";
 
-export const adminRouter = Router();
+export const adminRouter = asyncRouter();
 
 adminRouter.use(requireAdmin);
 
