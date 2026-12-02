@@ -1,11 +1,16 @@
-import { Router, Request, Response } from "express";
+import { Request, Response } from "express";
+import { asyncRouter } from "../utils/asyncRouter.js";
 import { prisma } from "../config/db.js";
 import { requireAuth } from "../middleware/auth.js";
 import { OrderStatus, PaymentMethod } from "@prisma/client";
 
-export const ordersRouter = Router();
+export const ordersRouter = asyncRouter();
 
 ordersRouter.use(requireAuth);
+
+function businessError(message: string): Error {
+  return Object.assign(new Error(message), { business: true });
+}
 
 ordersRouter.get("/", async (req: Request, res: Response): Promise<void> => {
   const userId = req.user!.id;
@@ -23,6 +28,21 @@ ordersRouter.get("/", async (req: Request, res: Response): Promise<void> => {
   });
 
   res.json(orders);
+});
+
+ordersRouter.get("/:id", async (req: Request, res: Response): Promise<void> => {
+  const order = await prisma.order.findUnique({
+    where: { id: req.params.id },
+    include: { items: { include: { product: true } } },
+  });
+
+  // Same 404 for missing and foreign orders, so ids cannot be probed.
+  if (!order || order.userId !== req.user!.id) {
+    res.status(404).json({ error: "Pedido não encontrado." });
+    return;
+  }
+
+  res.json(order);
 });
 
 ordersRouter.post("/", async (req: Request, res: Response): Promise<void> => {
@@ -67,11 +87,11 @@ ordersRouter.post("/", async (req: Request, res: Response): Promise<void> => {
         });
 
         if (!product) {
-          throw new Error(`Produto não encontrado.`);
+          throw businessError("Produto não encontrado.");
         }
 
         if (product.stock < quantity) {
-          throw new Error(`Estoque insuficiente para o produto "${product.name}". Disponível: ${product.stock}.`);
+          throw businessError(`Estoque insuficiente para o produto "${product.name}". Disponível: ${product.stock}.`);
         }
 
         await tx.product.update({
@@ -111,7 +131,11 @@ ordersRouter.post("/", async (req: Request, res: Response): Promise<void> => {
 
     res.status(201).json(result);
   } catch (error: any) {
-    res.status(400).json({ error: error.message || "Erro ao processar pedido." });
+    // Only business-rule failures are 400; unexpected errors (DB down) are 500.
+    const status = error?.business ? 400 : 500;
+    res.status(status).json({
+      error: status === 400 ? error.message : "Erro ao processar pedido.",
+    });
   }
 });
 

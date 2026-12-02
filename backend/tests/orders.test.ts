@@ -1,6 +1,7 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { OrderStatus, PaymentMethod } from "@prisma/client";
+import { prisma } from "../src/config/db.js";
 import { createMockDb, installMocks, startTestServer, type MockDb } from "./helpers/testEnv.js";
 
 describe("Orders Routes", () => {
@@ -111,5 +112,70 @@ describe("Orders Routes", () => {
       body: {},
     });
     assert.equal(secondTry.status, 400);
+  });
+});
+
+describe("Orders Routes - detail and error handling", () => {
+  let db: MockDb;
+  let server: Awaited<ReturnType<typeof startTestServer>>["server"];
+  let request: Awaited<ReturnType<typeof startTestServer>>["request"];
+
+  before(async () => {
+    const started = await startTestServer();
+    server = started.server;
+    request = started.request;
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  beforeEach(() => {
+    db = createMockDb();
+    installMocks(db);
+  });
+
+  it("returns own order by id and hides other users' orders with 404", async () => {
+    const created = await request("/api/orders", {
+      method: "POST",
+      cookie: "sessionId=session-customer",
+      body: { paymentMethod: PaymentMethod.PIX, items: [{ productId: "prod-dht22", quantity: 1 }] },
+    });
+    assert.equal(created.status, 201);
+
+    const own = await request(`/api/orders/${created.body.id}`, { cookie: "sessionId=session-customer" });
+    assert.equal(own.status, 200);
+    assert.equal(own.body.id, created.body.id);
+
+    const foreign = await request(`/api/orders/${created.body.id}`, { cookie: "sessionId=session-admin" });
+    assert.equal(foreign.status, 404);
+
+    const missing = await request("/api/orders/nope", { cookie: "sessionId=session-customer" });
+    assert.equal(missing.status, 404);
+  });
+
+  it("returns 500 (not 400) and does not hang when the database fails", async () => {
+    const original = (prisma as any).$transaction;
+    (prisma as any).$transaction = async () => {
+      throw new Error("db down");
+    };
+    try {
+      const res = await request("/api/orders", {
+        method: "POST",
+        cookie: "sessionId=session-customer",
+        body: { paymentMethod: PaymentMethod.PIX, items: [{ productId: "prod-dht22", quantity: 1 }] },
+      });
+      assert.equal(res.status, 500);
+    } finally {
+      (prisma as any).$transaction = original;
+    }
+  });
+
+  it("forwards async failures in routes to the error handler", async () => {
+    (prisma as any).category.findMany = async () => {
+      throw new Error("db down");
+    };
+    const res = await request("/api/products/categories");
+    assert.equal(res.status, 500);
   });
 });
