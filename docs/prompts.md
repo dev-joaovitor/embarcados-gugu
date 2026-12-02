@@ -31,3 +31,47 @@ A partir da análise do código-fonte existente, o trabalho foi dividido nas seg
    - Criação de 17 testes HTTP automatizados com `node:test` + `tsx` em `backend/tests/`.
 7. **Documentação técnica, registro de melhorias e prompts em `/docs`:**
    - Criação de `docs/system-documentation.md`, `docs/improvements.md`, `docs/prompts.md` e atualização do `README.md`.
+
+---
+
+## 3. Correções e Pequenas Funcionalidades (segunda rodada)
+
+Cada item abaixo é escrito como um pedido individual, na ordem em que poderia ter sido solicitado.
+
+### 3.1 Correção — erros assíncronos travavam a requisição
+
+**Prompt utilizado:**
+> "No Express 4, se uma rota `async` lançar erro (ex.: banco fora do ar), a requisição fica pendurada e o error handler global nunca é chamado. Corrija isso para todas as rotas (`auth`, `products`, `orders`, `admin`) sem adicionar dependências novas, e adicione um teste que simule falha do banco e espere `500`."
+
+**Resultado:** novo `backend/src/utils/asyncRouter.ts` (router que encaminha promises rejeitadas para `next`) usado nos quatro routers.
+
+### 3.2 Correção — middleware de autenticação sem tratamento de erro
+
+**Prompt utilizado:**
+> "O middleware `authenticate` consulta o banco a cada requisição, mas não trata falhas. Garanta que qualquer erro nele seja repassado ao error handler global em vez de derrubar ou travar a requisição."
+
+**Resultado:** `authenticate` agora delega a `resolveSession` dentro de `try/catch` e chama `next(error)`.
+
+### 3.3 Correção — erros internos em `POST /api/orders` retornavam 400
+
+**Prompt utilizado:**
+> "Em `POST /api/orders`, qualquer exceção vira `400` com a mensagem crua. Retorne `400` apenas para regras de negócio (produto inexistente, estoque insuficiente) e `500` com mensagem genérica para falhas inesperadas, para não vazar detalhes internos."
+
+**Resultado:** erros de negócio marcados via `businessError()`; demais retornam `500`.
+
+### 3.4 Feature — detalhe de um pedido
+
+**Prompt utilizado:**
+> "Adicione `GET /api/orders/:id` para o cliente consultar um de seus pedidos com itens e produtos. Se o pedido não existir ou pertencer a outro usuário, responda `404` igual nos dois casos para não permitir enumeração de ids. Inclua testes."
+
+### 3.5 Feature — troca de senha
+
+**Prompt utilizado:**
+> "Adicione `POST /api/auth/change-password` para usuário logado, exigindo `currentPassword` e `newPassword` (mínimo 6 caracteres). Após trocar, encerre todas as outras sessões do usuário mantendo a atual. Inclua testes para: sem login (401), senha atual errada (401), senha curta (400) e sucesso com revogação de sessões."
+
+### 3.6 Ajuste de testes
+
+**Prompt utilizado:**
+> "Atualize o mock do Prisma nos testes para suportar `session.deleteMany` com filtro por `userId` e `id: { not }`, e rode toda a suíte."
+
+**Resultado:** 22 testes passando (17 anteriores + 5 novos) e `tsc --noEmit` sem erros.
