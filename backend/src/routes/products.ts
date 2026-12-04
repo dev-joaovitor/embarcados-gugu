@@ -31,12 +31,13 @@ function buildPrismaOrderBy(sort: ProductSort) {
 }
 
 productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
-  const { q, category, minPrice, maxPrice, page, sort } = req.query;
+  const { q, category, minPrice, maxPrice, page, sort, inStock } = req.query;
   const minPriceNum = parseOptionalNonNegInt(minPrice);
   const maxPriceNum = parseOptionalNonNegInt(maxPrice);
   const pageNum = parseOptionalNonNegInt(page) ?? 1;
   const safePage = Math.max(1, pageNum);
   const sortMode = parseSort(sort);
+  const inStockOnly = inStock === "true";
 
   try {
     const result = await searchProducts(
@@ -46,6 +47,7 @@ productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
       maxPriceNum,
       safePage,
       sortMode,
+      inStockOnly,
     );
 
     res.json({
@@ -70,6 +72,9 @@ productsRouter.get("/", async (req: Request, res: Response): Promise<void> => {
       where.priceCents = {};
       if (minPriceNum !== undefined) where.priceCents.gte = minPriceNum;
       if (maxPriceNum !== undefined) where.priceCents.lte = maxPriceNum;
+    }
+    if (inStockOnly) {
+      where.stock = { gt: 0 };
     }
 
     const [total, fallbackProducts] = await Promise.all([

@@ -58,6 +58,21 @@ describe("Products & Health Routes", () => {
     assert.equal(desc.body.products[0].slug, "esp32-devkit-v1");
   });
 
+  it("filters out-of-stock products when inStock=true in both Elasticsearch and Prisma fallback", async () => {
+    db.products[1].stock = 0;
+
+    const esOnly = await request("/api/products?inStock=true");
+    assert.equal(esOnly.status, 200);
+    assert.equal(esOnly.body.total, 1);
+    assert.equal(esOnly.body.products[0].slug, "esp32-devkit-v1");
+
+    db.elasticFail = true;
+    const prismaOnly = await request("/api/products?inStock=true");
+    assert.equal(prismaOnly.status, 200);
+    assert.equal(prismaOnly.body.total, 1);
+    assert.equal(prismaOnly.body.products[0].slug, "esp32-devkit-v1");
+  });
+
   it("returns 404 for unknown product slug and 200 for existing slug", async () => {
     const missing = await request("/api/products/inexistente");
     assert.equal(missing.status, 404);

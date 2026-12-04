@@ -125,6 +125,7 @@ export async function searchProducts(
   maxPrice?: number,
   page: number = 1,
   sort: ProductSort = "relevance",
+  inStock: boolean = false,
 ): Promise<{ hits: (IndexedProduct | undefined)[]; total: number; page: number; pageSize: number; totalPages: number }> {
   const must: any[] = [];
   const filter: any[] = [];
@@ -150,6 +151,10 @@ export async function searchProducts(
     if (minPrice !== undefined) range.gte = minPrice;
     if (maxPrice !== undefined) range.lte = maxPrice;
     filter.push({ range: { priceCents: range } });
+  }
+
+  if (inStock) {
+    filter.push({ range: { stock: { gt: 0 } } });
   }
 
   const from = (page - 1) * PAGE_SIZE;

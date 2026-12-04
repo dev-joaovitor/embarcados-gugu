@@ -477,6 +477,9 @@ export function installMocks(db: MockDb) {
         if (gte !== undefined) items = items.filter((p) => p.priceCents >= gte);
         if (lte !== undefined) items = items.filter((p) => p.priceCents <= lte);
       }
+      if (f.range?.stock?.gt !== undefined) {
+        items = items.filter((p) => p.stock > f.range.stock.gt);
+      }
     }
 
     return {
@@ -511,6 +514,9 @@ function filterProducts(db: MockDb, where: any = {}): MockProduct[] {
   }
   if (where?.stock?.lte !== undefined) {
     list = list.filter((p) => p.stock <= where.stock.lte);
+  }
+  if (where?.stock?.gt !== undefined) {
+    list = list.filter((p) => p.stock > where.stock.gt);
   }
   return list;
 }
