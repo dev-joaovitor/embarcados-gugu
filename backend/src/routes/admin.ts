@@ -91,8 +91,20 @@ adminRouter.patch("/users/:id/status", async (req: Request, res: Response): Prom
   }
 });
 
-adminRouter.get("/orders", async (_req: Request, res: Response): Promise<void> => {
+adminRouter.get("/orders", async (req: Request, res: Response): Promise<void> => {
+  const { status } = req.query;
+  const where: any = {};
+
+  if (typeof status === "string" && status.trim() !== "") {
+    if (!Object.values(OrderStatus).includes(status as OrderStatus)) {
+      res.status(400).json({ error: "Filtro de status inválido." });
+      return;
+    }
+    where.status = status as OrderStatus;
+  }
+
   const orders = await prisma.order.findMany({
+    where,
     include: {
       user: {
         select: { id: true, name: true, email: true, phone: true },
@@ -166,8 +178,12 @@ adminRouter.patch("/orders/:id/status", async (req: Request, res: Response): Pro
   }
 });
 
-adminRouter.get("/products", async (_req: Request, res: Response): Promise<void> => {
+adminRouter.get("/products", async (req: Request, res: Response): Promise<void> => {
+  const { lowStock } = req.query;
+  const where = lowStock === "true" ? { stock: { lte: LOW_STOCK_THRESHOLD } } : undefined;
+
   const products = await prisma.product.findMany({
+    where,
     include: { category: true },
     orderBy: { createdAt: "desc" },
   });

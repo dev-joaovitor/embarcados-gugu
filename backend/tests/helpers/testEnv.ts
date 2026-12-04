@@ -385,6 +385,7 @@ export function installMocks(db: MockDb) {
       findMany: async ({ where, include }: any = {}) => {
         let list = [...db.orders];
         if (where?.userId) list = list.filter((o) => o.userId === where.userId);
+        if (where?.status) list = list.filter((o) => o.status === where.status);
         return list.map((o) => enrichOrder(db, o, include));
       },
       findUnique: async ({ where, include }: any) => {

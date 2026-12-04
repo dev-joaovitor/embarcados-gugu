@@ -124,4 +124,39 @@ describe("Admin Routes", () => {
     assert.equal(cancelled.body.status, OrderStatus.CANCELLED);
     assert.equal(db.products.find((p) => p.id === "prod-esp32")?.stock, 10);
   });
+
+  it("filters admin products by lowStock=true and orders by status", async () => {
+    const lowStockRes = await request("/api/admin/products?lowStock=true", {
+      cookie: "sessionId=session-admin",
+    });
+    assert.equal(lowStockRes.status, 200);
+    assert.equal(lowStockRes.body.length, 1);
+    assert.equal(lowStockRes.body[0].id, "prod-dht22");
+
+    await request("/api/orders", {
+      method: "POST",
+      cookie: "sessionId=session-customer",
+      body: {
+        paymentMethod: PaymentMethod.PIX,
+        items: [{ productId: "prod-esp32", quantity: 1 }],
+      },
+    });
+
+    const pendingOrders = await request("/api/admin/orders?status=PENDING", {
+      cookie: "sessionId=session-admin",
+    });
+    assert.equal(pendingOrders.status, 200);
+    assert.equal(pendingOrders.body.length, 1);
+
+    const acceptedOrders = await request("/api/admin/orders?status=ACCEPTED", {
+      cookie: "sessionId=session-admin",
+    });
+    assert.equal(acceptedOrders.status, 200);
+    assert.equal(acceptedOrders.body.length, 0);
+
+    const invalidStatus = await request("/api/admin/orders?status=INVALID", {
+      cookie: "sessionId=session-admin",
+    });
+    assert.equal(invalidStatus.status, 400);
+  });
 });
