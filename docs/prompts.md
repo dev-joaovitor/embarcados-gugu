@@ -6,10 +6,10 @@ Este documento registra os prompts utilizados durante a análise, evolução, te
 
 ## 1. Levantamento de Melhorias, Testes e Documentação
 
-**Contexto:** Após a entrega inicial do e-commerce (backend Express + Prisma + Elasticsearch e frontend SvelteKit), o professor solicitou a identificação de pontos de melhoria, incremento de testes, histórico de commits organizado no Git e documentação detalhada explicando o porquê e as circunstâncias de cada mudança.
+**Contexto:** Após a entrega inicial do e-commerce (backend Express + Prisma + Elasticsearch e frontend SvelteKit), foi realizado um levantamento de pontos de melhoria no código, incremento de testes automatizados, organização do histórico de commits no Git e documentação técnica detalhada explicando o porquê e as circunstâncias de cada mudança.
 
 **Prompt utilizado:**
-> "Dado o feedback do professor sobre versionamento no Git, levantamento de melhorias com justificativa (porquê e sob quais circunstâncias), documentação de prompts e evolução do sistema: analise o projeto atual, implemente melhorias reais no backend/frontend, adicione testes automatizados, faça commits separados e organizados por alteração e escreva a documentação no diretório `/docs`."
+> "Analise o projeto atual (backend e frontend), identifique pontos de melhoria de arquitetura, validação e tratamento de erros, implemente as evoluções necessárias, adicione testes automatizados, organize tudo em commits separados no Git e escreva a documentação técnica no diretório `/docs`."
 
 ---
 
