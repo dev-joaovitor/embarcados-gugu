@@ -52,4 +52,20 @@ Este documento registra as melhorias e correções implementadas após a revisã
 
 - **Circunstância:** O repositório não possuía nenhum teste automatizado; toda verificação dependia de testes manuais com o Docker Compose em execução.
 - **Por que foi feito:** Garantir que as regras críticas (autenticação, aprovação de usuários, controle transacional de estoque, fallback de busca e permissões administrativas) possam ser validadas rapidamente a cada alteração de código.
-- **O que mudou:** Criamos a suíte em [`backend/tests/`](../backend/tests/) com 17 testes cobrindo `auth`, `products`, `orders` e `admin`, executáveis via `npm test` sem depender de banco externo.
+- **O que mudou:** Criamos a suíte em [`backend/tests/`](../backend/tests/) com testes cobrindo `auth`, `products`, `orders` e `admin` (atualmente 24 testes), executáveis via `npm test` sem depender de banco externo.
+
+---
+
+## 7. Filtro de Disponibilidade em Estoque (`inStock=true`)
+
+- **Circunstância:** A listagem pública de produtos (`GET /api/products`) retornava inclusive itens zerados, sem oferecer um filtro direto para exibir apenas produtos disponíveis para compra imediata.
+- **Por que foi feito:** Permitir que clientes e integrações filtrem o catálogo por disponibilidade real em estoque tanto na busca indexada quanto no fallback relacional.
+- **O que mudou:** Em [`backend/src/routes/products.ts`](../backend/src/routes/products.ts) e [`backend/src/services/search.ts`](../backend/src/services/search.ts), adicionamos o parâmetro booleano `inStock=true` aplicando `stock > 0` no Elasticsearch e no Prisma, com cobertura em [`backend/tests/products.test.ts`](../backend/tests/products.test.ts).
+
+---
+
+## 8. Filtros Operacionais nas Listagens Administrativas
+
+- **Circunstância:** Embora `/api/admin/stats` já destacasse pendências e itens com estoque baixo, `GET /api/admin/products` e `GET /api/admin/orders` retornavam sempre a coleção inteira.
+- **Por que foi feito:** Permitir que o painel administrativo consulte diretamente apenas produtos com estoque baixo (`<= 5`) ou pedidos filtrados por status (`PENDING`, `ACCEPTED`, `CANCELLED`), rejeitando valores inválidos com `400`.
+- **O que mudou:** Em [`backend/src/routes/admin.ts`](../backend/src/routes/admin.ts), adicionamos `?lowStock=true` em `/products` e `?status=` em `/orders`, cobertos em [`backend/tests/admin.test.ts`](../backend/tests/admin.test.ts).

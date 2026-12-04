@@ -44,15 +44,17 @@ Definida em [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
 - `POST /api/auth/register` — Cadastra novo usuário com status `PENDING` (normaliza e-mail e valida formato/tamanho mínimo de senha).
 - `POST /api/auth/login` — Autentica usuário `APPROVED` e define cookie `sessionId` HTTP-only.
 - `POST /api/auth/logout` — Remove a sessão do banco e limpa o cookie.
+- `POST /api/auth/change-password` — Altera a senha do usuário autenticado e revoga as demais sessões ativas.
 - `GET /api/auth/me` — Retorna os dados do usuário autenticado ou `null`.
 
 ### Produtos e Categorias (`/api/products`)
-- `GET /api/products` — Lista produtos via Elasticsearch (com fallback automático para PostgreSQL/Prisma caso o Elasticsearch esteja indisponível). Suporta `q`, `category`, `minPrice`, `maxPrice`, `page` e `sort` (`relevance`, `price_asc`, `price_desc`, `name_asc`).
+- `GET /api/products` — Lista produtos via Elasticsearch (com fallback automático para PostgreSQL/Prisma caso o Elasticsearch esteja indisponível). Suporta `q`, `category`, `minPrice`, `maxPrice`, `inStock` (`true`), `page` e `sort` (`relevance`, `price_asc`, `price_desc`, `name_asc`).
 - `GET /api/products/categories` — Lista categorias com contagem de produtos.
 - `GET /api/products/:slug` — Detalhes de um produto pelo `slug`.
 
 ### Pedidos (`/api/orders` — requer autenticação)
 - `GET /api/orders` — Lista pedidos do usuário autenticado.
+- `GET /api/orders/:id` — Retorna os detalhes de um pedido específico do usuário autenticado (`404` se inexistente ou pertencente a outro usuário).
 - `POST /api/orders` — Cria pedido em transação atômica, consolidando itens duplicados e decrementando estoque.
 - `PATCH /api/orders/:id/cancel` — Permite ao próprio cliente cancelar um pedido `PENDING`, restaurando o estoque dos itens.
 
@@ -60,9 +62,9 @@ Definida em [`backend/prisma/schema.prisma`](../backend/prisma/schema.prisma):
 - `GET /api/admin/stats` — Retorna contadores resumidos (`pendingUsers`, `pendingOrders`, `lowStockProducts`, `totalProducts`, `totalOrders`).
 - `GET /api/admin/users` — Lista usuários cadastrados.
 - `PATCH /api/admin/users/:id/status` — Aprova ou recusa usuário (`APPROVED` | `REJECTED`).
-- `GET /api/admin/orders` — Lista todos os pedidos.
+- `GET /api/admin/orders` — Lista todos os pedidos (suporta filtro opcional `?status=PENDING|ACCEPTED|CANCELLED`).
 - `PATCH /api/admin/orders/:id/status` — Aceita ou cancela pedido `PENDING` (cancelamento exige motivo e devolve estoque).
-- `GET /api/admin/products` — Lista produtos cadastrados.
+- `GET /api/admin/products` — Lista produtos cadastrados (suporta filtro opcional `?lowStock=true` para itens com estoque `<= 5`).
 - `POST /api/admin/products` — Cria produto e indexa no Elasticsearch.
 - `PUT /api/admin/products/:id` — Atualiza produto e reindexa no Elasticsearch.
 - `DELETE /api/admin/products/:id` — Remove produto (retorna `409` se houver pedidos vinculados) e remove do Elasticsearch.
@@ -84,4 +86,4 @@ npm run build
 npm test
 ```
 
-A suíte de testes utiliza `node:test` + `tsx` contra uma instância isolada do Express (`createApp()`), cobrindo 17 cenários distribuídos em 4 suítes (`auth`, `products`, `orders` e `admin`).
+A suíte de testes utiliza `node:test` + `tsx` contra uma instância isolada do Express (`createApp()`), cobrindo 24 cenários distribuídos entre `auth`, `products`, `orders` e `admin`.

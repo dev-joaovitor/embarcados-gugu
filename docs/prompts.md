@@ -75,3 +75,19 @@ Cada item abaixo é escrito como um pedido individual, na ordem em que poderia t
 > "Atualize o mock do Prisma nos testes para suportar `session.deleteMany` com filtro por `userId` e `id: { not }`, e rode toda a suíte."
 
 **Resultado:** 22 testes passando (17 anteriores + 5 novos) e `tsc --noEmit` sem erros.
+
+---
+
+## 4. Filtros de Estoque e Painel Administrativo
+
+### 4.1 Feature — filtro de disponibilidade em estoque (`inStock`)
+
+**Prompt utilizado:**
+> "Adicione um filtro opcional `inStock=true` na rota `GET /api/products` para retornar apenas produtos com estoque maior que zero, funcionando tanto no Elasticsearch quanto no fallback do Prisma, com teste automatizado."
+
+### 4.2 Feature — filtros operacionais no painel admin (`lowStock` e `status`)
+
+**Prompt utilizado:**
+> "Adicione suporte ao filtro `?lowStock=true` em `GET /api/admin/products` e ao filtro `?status=` em `GET /api/admin/orders` (retornando 400 para status inválido), junto com testes automatizados na suíte admin."
+
+**Resultado:** 24 testes passando e `tsc` sem erros.
